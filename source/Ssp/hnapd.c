@@ -42,6 +42,7 @@
 #include "hdk_encode.h"
 #include "chs_log.h"
 #include "syscfg/syscfg.h"
+#include "secure_wrapper.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -49,6 +50,7 @@
 #include <unistd.h>
 
 #include <netinet/in.h>
+#include <arpa/inet.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <net/if.h>
@@ -374,6 +376,8 @@ int main(int argc, char *argv[])
     struct sockaddr_in addrServer;
 	struct ifreq ifr;
 	char buf[4];
+	char xhs_interface[20] = {0};
+	FILE *ipAddrFp = NULL;
 
     openlog ("hs_log", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
 #ifdef INCLUDE_BREAKPAD
@@ -394,9 +398,44 @@ int main(int argc, char *argv[])
         perror("Error: Failure opening socket\n");
         exit(1);
     }
+    
+
     memset(&addrServer, 0, sizeof(addrServer));
     addrServer.sin_family = AF_INET;
-    addrServer.sin_addr.s_addr = INADDR_ANY;
+    ipAddrFp = v_secure_popen("r","ifconfig brlan1 | grep 'inet addr' | cut -d: -f2 | awk '{print $1}'");
+    if (ipAddrFp != NULL )
+    {
+	if(fgets(xhs_interface, sizeof(xhs_interface), ipAddrFp)!=NULL)
+        {
+            int ipAddr_len = 0;
+            ipAddr_len = strlen(xhs_interface);
+            if ( xhs_interface[ipAddr_len - 1] == '\n' )
+            {
+                 xhs_interface[ipAddr_len - 1] = '\0';
+            }
+	    in_addr_t addr = 0;
+            if (inet_pton(AF_INET, xhs_interface, &addr) > 0) {
+                addrServer.sin_addr.s_addr = addr;
+            }
+	    else
+            {
+		    addrServer.sin_addr.s_addr = INADDR_ANY;
+            }
+	}
+	else
+        {
+	    addrServer.sin_addr.s_addr = INADDR_ANY;
+	}
+	ret = v_secure_pclose(ipAddrFp);
+        if (ret < 0) {
+            log_printf(LOG_WARNING, "Error in closing command pipe");
+        }
+        
+    }
+    else
+    {
+        addrServer.sin_addr.s_addr = INADDR_ANY;
+    }
     addrServer.sin_port = htons(port);
 
 	memset(&ifr, 0, sizeof(ifr));
