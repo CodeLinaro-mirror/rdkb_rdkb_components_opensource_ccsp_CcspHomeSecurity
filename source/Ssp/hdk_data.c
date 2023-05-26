@@ -3148,12 +3148,12 @@ void HDK_Set_PN_GetDeviceSettings_SOAPActions(HDK_Struct* pStruct)
                 /* Build the action URI */
                 char szSOAPAction[64]; /* this buffer is guaranteed to be large enough for the longest action URI */
                 HDK_ElementNode* pElemNode = s_elements_GetNode(pMethod->inputElement);
-                strcpy(szSOAPAction, s_namespaces_GetString(pElemNode->ixNamespace));
+                strncpy(szSOAPAction, s_namespaces_GetString(pElemNode->ixNamespace), sizeof(szSOAPAction) - 1);
                 if (szSOAPAction[strlen(szSOAPAction) - 1] != '/')
                 {
-                    strcat(szSOAPAction, "/");
+                    strncat(szSOAPAction, "/", sizeof(szSOAPAction) - strlen(szSOAPAction) - 1);
                 }
-                strcat(szSOAPAction, pElemNode->pszElement);
+                strncat(szSOAPAction, pElemNode->pszElement, sizeof(szSOAPAction) - strlen(szSOAPAction) - 1);
 
                 /* Add the action URI string member */
                 HDK_Append_String(pActions, HDK_Element_PN_string, szSOAPAction);

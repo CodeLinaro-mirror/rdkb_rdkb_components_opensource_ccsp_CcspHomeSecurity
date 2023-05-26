@@ -177,6 +177,7 @@ int ValidatSecuredPassword(char *pszPassword)
     char buf[50] = {0};
     char retPassword[50] = {0};
     int pwdlen = 0;
+    int sscanf_ret = 0;
     system("GetConfigFile " TEMP_FILE);
     if ( (fp=fopen(TEMP_FILE, "r")) == NULL )
     {
@@ -187,13 +188,16 @@ int ValidatSecuredPassword(char *pszPassword)
 
     while ( fgets(buf, sizeof(buf), fp)!= NULL )
     {
-         sscanf(buf,"%s",retPassword);
-         pwdlen = strlen(retPassword);
-         if(strncmp(pszPassword, retPassword,pwdlen) == 0)
-        {
-               fclose(fp);
-               system("rm -f " TEMP_FILE);
-               return 0;
+         sscanf_ret = sscanf(buf,"%s",retPassword);
+         if (sscanf_ret == 1)
+         {
+             pwdlen = strlen(retPassword);
+             if(strncmp(pszPassword, retPassword,pwdlen) == 0)
+            {
+                   fclose(fp);
+                   system("rm -f " TEMP_FILE);
+                   return 0;
+             }
          }
 
     }
