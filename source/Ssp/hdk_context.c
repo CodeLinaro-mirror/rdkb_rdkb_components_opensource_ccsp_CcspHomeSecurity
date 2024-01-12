@@ -188,7 +188,8 @@ int ValidatSecuredPassword(char *pszPassword)
 
     while ( fgets(buf, sizeof(buf), fp)!= NULL )
     {
-         sscanf_ret = sscanf(buf,"%s",retPassword);
+         /* CID 57191 Calling risky function */
+         sscanf_ret = sscanf(buf,"%49s",retPassword);
          if (sscanf_ret == 1)
          {
              pwdlen = strlen(retPassword);
@@ -214,23 +215,27 @@ return 1;
 int HDK_Context_Authenticate(void* pCtx, char* pszUsername, char* pszPassword)
 {
     int fResult = 0;
+    /* CID 71414 Structurally dead code */
+    (void)pCtx;
 
-        fResult = strcmp(pszUsername, "hnapadmin") == 0 && ValidatSecuredPassword(pszPassword) == 0;
-	return fResult;
+    fResult = strcmp(pszUsername, "hnapadmin") == 0 && ValidatSecuredPassword(pszPassword) == 0;
+    return fResult;
 
-    /* Get the Username/Password from the device state */
+    /*
+    // Get the Username/Password from the device state
     HDK_Struct sTemp;
     HDK_Struct_Init(&sTemp);
     if (HDK_Device_GetValue(pCtx, &sTemp, HDK_DeviceValue_Username, 0) &&
         HDK_Device_GetValue(pCtx, &sTemp, HDK_DeviceValue_AdminPassword, 0))
     {
-        /* Compare the credentials */
+        // Compare the credentials
         fResult = strcmp(pszUsername, HDK_Get_String(&sTemp, HDK_Element_PN_Username)) == 0 &&
             strcmp(pszPassword, HDK_Get_String(&sTemp, HDK_Element_PN_AdminPassword)) == 0;
     }
     HDK_Struct_Free(&sTemp);
 
     return fResult;
+    */
 }
 
 int HDK_Signal_Hander(int signal)

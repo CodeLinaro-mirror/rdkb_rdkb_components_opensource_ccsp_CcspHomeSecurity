@@ -474,7 +474,11 @@ int main(int argc, char *argv[])
         struct sockaddr_in addrRequest;
 
         /* Listen on the socket */
-        listen(fdSock, 5);
+        /* CID 66061 Unchecked return value */
+        if(listen(fdSock, 5) == -1)
+        {
+            perror("Error: listen() client connection request refused");
+        }
         cbRequest = sizeof(addrRequest);
         fdRequest = accept(fdSock, (struct sockaddr*)&addrRequest, &cbRequest);
         if (fdRequest >= 0)

@@ -1356,10 +1356,12 @@ static void HDK_Type__STRING__FREE__(HDK_Member* pMember)
 static int HDK_Type__STRING__DESERIALIZE__(HDK_Member* pMember, char* pszValue)
 {
     int cchValue = strlen(pszValue) + 1;
-    ((HDK_Member__STRING__*)pMember)->pszValue = (char*)malloc(cchValue);
+    ((HDK_Member__STRING__*)pMember)->pszValue = (char*)malloc(cchValue + 1);
     if (((HDK_Member__STRING__*)pMember)->pszValue)
     {
-        strcpy(((HDK_Member__STRING__*)pMember)->pszValue, pszValue);
+        /* CID 65341 Calling risky function */
+        strncpy(((HDK_Member__STRING__*)pMember)->pszValue, pszValue,cchValue);
+        ((HDK_Member__STRING__*)pMember)->pszValue[cchValue] = '\0';
         return 1;
     }
     else
@@ -1391,7 +1393,9 @@ HDK_Member* HDK_Set_String(HDK_Struct* pStruct, HDK_Element element, char* pszVa
         ((HDK_Member__STRING__*)pMember)->pszValue = (char*)malloc(cchValue + 1);
         if (((HDK_Member__STRING__*)pMember)->pszValue)
         {
-            strcpy(((HDK_Member__STRING__*)pMember)->pszValue, pszValue);
+            /* CID 65341 Calling risky function */
+            strncpy(((HDK_Member__STRING__*)pMember)->pszValue, pszValue,cchValue);
+            ((HDK_Member__STRING__*)pMember)->pszValue[cchValue] = '\0';
         }
 
         return pMember;
@@ -1417,7 +1421,9 @@ HDK_Member* HDK_Append_String(HDK_Struct* pStruct, HDK_Element element, char* ps
         pMember->pszValue = (char*)malloc(cchValue + 1);
         if (pMember->pszValue)
         {
-            strcpy(pMember->pszValue, pszValue);
+            /* CID 74655 Calling risky function */
+            strncpy(pMember->pszValue, pszValue, cchValue);
+            pMember->pszValue[cchValue] = '\0';
             HDK_Append_Member(pStruct, (HDK_Member*)pMember);
         }
         else

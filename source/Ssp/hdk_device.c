@@ -60,6 +60,10 @@
 #include <sys/time.h>
 
 #define  STR_LEN	128
+#define  HS_STRLEN      10
+
+/* CID 135309 Large stack use */
+static char insPath[MAX_INSTANCE][MAX_PATH_NAME];
 
 static void LoadMBusParam(MBusParam_t params[], int *index, 
         char *name, char *value, MBusParamType_t type)
@@ -152,7 +156,6 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
     HDK_Context *hdkCtx;
     MBusObj_t *mbus;
     HDK_Struct *pStr1, *pStr2, *pStr3, *pStr4, *pStr5;
-    char insPath[MAX_INSTANCE][MAX_PATH_NAME];
     // extra length added to resolve format overflow
     char path[MAX_PATH_NAME+32];
     char tmpBuf[MAX_PATH_NAME];
@@ -169,6 +172,9 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
     int boolVal;
     char *strVal;
     int start, end;
+
+    /* CID 135587 Large stack use */
+    memset(insPath, '\0', sizeof(insPath));
 
     if ((hdkCtx = (HDK_Context *)pDeviceCtx) == NULL
             || (mbus = hdkCtx->mbus) == NULL)
@@ -284,9 +290,10 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
 			 if (pStr2 == NULL)
 				 return 0;
              for (i = 0, j = 0; i < insNum; i++)
-             {
-                strcpy(tmpBuf, insPath[i]);
-                sprintf(path, "%sInternalPort", tmpBuf);
+	     {
+                /* CID 66233 Calling risky function */
+                snprintf(tmpBuf,sizeof(tmpBuf),"%s", insPath[i]);
+                snprintf(path,sizeof(path), "%sInternalPort", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
 
@@ -294,7 +301,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 if (!strcmp(val, "0"))
                     continue;
 
-				sprintf(path, "%sInternalClient", tmpBuf);
+                snprintf(path,sizeof(path),"%sInternalClient", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
 				
@@ -304,7 +311,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                     continue; 
                
 			    //Get port mapping protocol
-                sprintf(path, "%sProtocol", tmpBuf);
+                snprintf(path,sizeof(path),"%sProtocol", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
 	
@@ -338,15 +345,15 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
 				if (pStr1 == NULL)
 					return 0;
                 
-				//Get port mapping Description
-				sprintf(path, "%sDescription", tmpBuf);
+                //Get port mapping Description
+                snprintf(path,sizeof(path),"%sDescription", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
 
                 HDK_Set_String(pStr1, HDK_Element_PN_PortMappingDescription, val);
 
                 //Get port mapping internal client
-                sprintf(path, "%sInternalClient", tmpBuf);
+                snprintf(path,sizeof(path),"%sInternalClient", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
 					
@@ -354,8 +361,8 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                     return 0;
                 HDK_Set_IPAddress(pStr1, HDK_Element_PN_InternalClient, &ipAddr);
                 
-				//Get port mapping protocol
-                sprintf(path, "%sProtocol", tmpBuf);
+                //Get port mapping protocol
+                snprintf(path,sizeof(path),"%sProtocol", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
 
@@ -364,14 +371,14 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 else if (!strncmp(val, "TCP", 3))
                     HDK_Set_PN_IPProtocol(pStr1, HDK_Element_PN_PortMappingProtocol, HDK_Enum_PN_IPProtocol_TCP);
                 
-				//Get port mapping internal port
-                sprintf(path, "%sInternalPort", tmpBuf);
+                //Get port mapping internal port
+                snprintf(path,sizeof(path),"%sInternalPort", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
                 HDK_Set_Int(pStr1, HDK_Element_PN_InternalPort, atoi(val));
 
                 //Get port mapping external port
-                sprintf(path, "%sExternalPort", tmpBuf);
+                snprintf(path,sizeof(path),"%sExternalPort", tmpBuf);
                 if (MBus_GetParamVal(mbus, path, val, sizeof(val)) != 0)
                     return 0;
                 HDK_Set_Int(pStr1, HDK_Element_PN_ExternalPort, atoi(val));
@@ -433,7 +440,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
             break;
 
         case HDK_DeviceValue_PresentationURL:
-			strcpy(val, "http://");
+			snprintf(val,sizeof(val),"%s","http://");
 			//Get instance 
 			if (MBus_GetParamVal(mbus, "Device.X_CISCO_COM_MultiLAN.PrimaryLANDHCPv4ServerPool", pathVal, sizeof(pathVal)) != 0)
 			{
@@ -796,7 +803,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                     return 0;
 
                 /* DeviceName */
-                strcpy(tmpBuf, insPath[i]);
+                snprintf(tmpPath, sizeof(tmpPath), "%s", insPath[i]);
                 snprintf(tmpPath, sizeof(tmpPath), "%sX_CISCO_COM_DeviceName", tmpBuf);
                 if (MBus_GetParamVal(mbus, tmpPath, val, sizeof(val)) != 0)
                     return 0;
@@ -1279,7 +1286,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 HDK_Set_PN_WiFiSecurity(pStruct, HDK_Element_PN_Type, HDK_Enum_PN_WiFiSecurity_WEP_64);
 
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Security.X_CISCO_COM_WEPKey64Bit.1.WEPKey", pathVal);
-                strcpy(val, "WEP-");
+                snprintf(val, sizeof(val), "%s","WEP-");
                 if (MBus_GetParamVal(mbus, tmpPath, val + strlen(val), sizeof(val) - strlen(val)) != 0)
                     return 0;
 
@@ -1291,7 +1298,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 HDK_Set_PN_WiFiSecurity(pStruct, HDK_Element_PN_Type, HDK_Enum_PN_WiFiSecurity_WEP_128);
 
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Security.X_CISCO_COM_WEPKey128Bit.1.WEPKey", pathVal);
-                strcpy(val, "WEP-");
+                snprintf(val, sizeof(val), "%s","WEP-");
                 if (MBus_GetParamVal(mbus, tmpPath, val + strlen(val), sizeof(val) - strlen(val)) != 0)
                     return 0;
 
@@ -1315,7 +1322,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 HDK_Set_PN_WiFiSecurity(pStruct, HDK_Element_PN_Type, HDK_Enum_PN_WiFiSecurity_WPA2_Personal);
 
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Security.X_COMCAST-COM_KeyPassphrase", pathVal);
-                strcpy(val, "WPA-");
+                snprintf(val, sizeof(val), "%s","WPA-");
                 if (MBus_GetParamVal(mbus, tmpPath, val + strlen(val), sizeof(val) - strlen(val)) != 0)
                     return 0;
 
@@ -1327,7 +1334,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 HDK_Set_PN_WiFiSecurity(pStruct, HDK_Element_PN_Type, HDK_Enum_PN_WiFiSecurity_WPA_WPA2_Personal);
 
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Security.X_COMCAST-COM_KeyPassphrase", pathVal);
-                strcpy(val, "WPA-");
+                snprintf(val, sizeof(val), "%s","WPA-");
                 if (MBus_GetParamVal(mbus, tmpPath, val + strlen(val), sizeof(val) - strlen(val)) != 0)
                     return 0;
 
@@ -1339,7 +1346,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 HDK_Set_PN_WiFiSecurity(pStruct, HDK_Element_PN_Type, HDK_Enum_PN_WiFiSecurity_WPA_Enterprise);
 
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Security.X_COMCAST-COM_KeyPassphrase", pathVal);
-                strcpy(val, "WPA-");
+                snprintf(val, sizeof(val), "%s","WPA-");
                 if (MBus_GetParamVal(mbus, tmpPath, val + strlen(val), sizeof(val) - strlen(val)) != 0)
                     return 0;
 
@@ -1351,7 +1358,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 HDK_Set_PN_WiFiSecurity(pStruct, HDK_Element_PN_Type, HDK_Enum_PN_WiFiSecurity_WPA2_Enterprise);
 
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Security.X_COMCAST-COM_KeyPassphrase", pathVal);
-                strcpy(val, "WPA-");
+                snprintf(val, sizeof(val), "%s","WPA-");
                 if (MBus_GetParamVal(mbus, tmpPath, val + strlen(val), sizeof(val) - strlen(val)) != 0)
                     return 0;
 
@@ -1363,7 +1370,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 HDK_Set_PN_WiFiSecurity(pStruct, HDK_Element_PN_Type, HDK_Enum_PN_WiFiSecurity_WPA_WPA2_Enterprise);
 
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Security.X_COMCAST-COM_KeyPassphrase", pathVal);
-                strcpy(val, "WPA-");
+                snprintf(val, sizeof(val), "%s","WPA-");
                 if (MBus_GetParamVal(mbus, tmpPath, val + strlen(val), sizeof(val) - strlen(val)) != 0)
                     return 0;
 
@@ -2075,9 +2082,11 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 return 0;
    
             /* find the first available Client instance */
+	    /* CID 71948 Logically dead code */
             for (i = 0; i < insNum; i++)
             {
-                if (insPath[i] != NULL)
+                /* CID 56405 Array compared against 0 */
+		if (insPath[i][0] != '\0')
                 {
                     printf("insPath[%d] = %s\n\n", i, insPath[i]);
                     break;
@@ -2101,9 +2110,11 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                 return 0;
    
             /* find the first available Client instance */
+	    /* CID 71948 Logically dead code */
             for (i = 0; i < insNum; i++)
             {
-                if (insPath[i] != NULL)
+                /*CID 56405 Array compared against 0 */
+		if (insPath[i][0] != '\0')
                 {
                     printf("insPath[%d] = %s\n\n", i, insPath[i]);
                     break;
@@ -2141,7 +2152,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
             if (MBus_GetParamVal(mbus, tmpPath, val, sizeof(val)) != 0)
                 return 0;
 			if (!strcmp(val, ""))
-				strcpy(val, "0.0.0.0");
+				snprintf(val, sizeof(val), "%s", "0.0.0.0");
 			if (sscanf(val, "%hhu.%hhu.%hhu.%hhu", 
                             &ipAddr.a, &ipAddr.b, &ipAddr.c, &ipAddr.d) != 4)
 				return 0;
@@ -2185,7 +2196,7 @@ int HDK_Device_GetValue(void* pDeviceCtx, HDK_Struct* pStruct, HDK_DeviceValue e
                     return 0;
 
 				if (!strcmp(val, ""))
-					strcpy(val, "0.0.0.0");
+					snprintf(val, sizeof(val), "%s", "0.0.0.0");
 
                 if (sscanf(val, "%hhu.%hhu.%hhu.%hhu", 
                             &ipAddr.a, &ipAddr.b, &ipAddr.c, &ipAddr.d) != 4)
@@ -2231,7 +2242,6 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 {
     HDK_Context *hdkCtx;
     MBusObj_t *mbus;
-    char insPath[MAX_INSTANCE][MAX_PATH_NAME];
     int insNum, newIns, i, j;
     char *strVal;
     // extra length added to resolve format truncation
@@ -2253,6 +2263,10 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 	MBusParam_t paramsSet[MAX_PARAMS];
     int paramOff = 0;
 	struct itimerval time_val;
+
+
+    /* CID 135587 Large stack use */
+    memset(insPath, '\0', sizeof(insPath));
 
     if ((hdkCtx = (HDK_Context *)pDeviceCtx) == NULL
             || (mbus = hdkCtx->mbus) == NULL)
@@ -2366,7 +2380,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 					MBus_DelObjectIns(mbus, "Device.NAT.PortMapping.", newIns);
                     return 0;
 				}
-                sprintf(insPath[i], "Device.NAT.PortMapping.%d.", newIns);
+                snprintf(insPath[i],MAX_PATH_NAME,"Device.NAT.PortMapping.%d.", newIns);
             }
             
             //this means we are adding
@@ -2377,9 +2391,15 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 				LoadMBusParam(paramsSet, &paramOff, "Enable", "true", MBUS_PT_BOOL);
 
 				ipAddr = HDK_Get_IPAddress(pStruct, HDK_Element_PN_InternalClient);
+				/* CID 61560 Dereference null return value */
+				if(ipAddr == NULL)
+				{
+				    log_printf(LOG_ERR, "Failed to get Internal client IP address\n");
+				    return 0;
+				}
 				snprintf(addr, sizeof(addr), "%u.%u.%u.%u", ipAddr->a, ipAddr->b, ipAddr->c, ipAddr->d);
 				LoadMBusParam(paramsSet, &paramOff, "InternalClient", addr, MBUS_PT_STRING);
-				sprintf(val, "%u", *intVal);	
+				snprintf(val,sizeof(val), "%u", *intVal);
 				LoadMBusParam(paramsSet, &paramOff, "ExternalPort", val, MBUS_PT_UINT);
 				LoadMBusParam(paramsSet, &paramOff, "ExternalPortEndRange", val, MBUS_PT_UINT);
 
@@ -2389,7 +2409,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 					log_printf(LOG_ERR, "Invalid internal mapping port\n");
 					return 0;
 				}
-				sprintf(tmp, "%u", *intVal);	
+				snprintf(tmp,sizeof(tmp),"%u", *intVal);
 				LoadMBusParam(paramsSet, &paramOff, "InternalPort", tmp, MBUS_PT_UINT);
 
 				ip_prot = HDK_Get_PN_IPProtocol(pStruct, HDK_Element_PN_PortMappingProtocol);
@@ -2683,11 +2703,11 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
                 return 0;
 			if (*intVal == 0)
 			{
-				strcpy(tmpBuf, "Auto");
+				snprintf(tmpBuf, sizeof(tmpBuf),"%s","Auto");
 			}
 			else if (*intVal == 20 || *intVal == 40)
 			{
-				sprintf(tmpBuf, "%dMHz", *intVal);
+				snprintf(tmpBuf, sizeof(tmpBuf), "%dMHz", *intVal);
 			}
 			else
 				return 0;
@@ -2760,7 +2780,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
             }
             else
             {
-                sprintf(tmpBuf, "%d", *intVal);
+                snprintf(tmpBuf,sizeof(tmpBuf), "%d", *intVal);
                 snprintf(tmpPath, sizeof(tmpPath), "%s.Channel", pathVal);
                 if (MBus_SetParamVal(mbus, tmpPath, MBUS_PT_UINT, tmpBuf, 0) != 0)
                     return 0;
@@ -2854,7 +2874,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 
             snprintf(tmpPath, sizeof(tmpPath), "%s.Security.RekeyingInterval", pathVal);
 
-            sprintf(tmpBuf, "%u", *intVal);
+            snprintf(tmpBuf,sizeof(tmpBuf), "%u", *intVal);
             if (MBus_SetParamVal(mbus, tmpPath, MBUS_PT_UINT, tmpBuf, 1) != 0)
                 return 0;
 
@@ -2920,7 +2940,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
             if (intVal == NULL)
                 return 0;
 
-			sprintf(tmpBuf, "%u", *intVal);
+            snprintf(tmpBuf,sizeof(tmpBuf), "%u", *intVal);
 
             if (MBus_SetParamVal(mbus, tmpPath, MBUS_PT_UINT, tmpBuf, 0) != 0)
                 return 0;
@@ -3148,6 +3168,13 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 
             boolVal = HDK_Get_Bool(pStruct, HDK_Element_PN_Enabled);
 
+            /* CID 73324: (#3 of 3): Dereference null return value */
+            if(boolVal == NULL)
+            {
+                log_printf(LOG_ERR, "BoolMember is NULL  \n");
+                return 0;
+            }
+
             if(*boolVal == false)
             {
                 snprintf(tmpPath, sizeof(tmpPath), "%s.X_CISCO_COM_ApplySetting", pathVal);
@@ -3258,7 +3285,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 
             if (intVal == NULL)
                 return 0;
-			sprintf(tmpBuf, "%u", *intVal);
+            snprintf(tmpBuf,sizeof(tmpBuf), "%u", *intVal);
             snprintf(tmpPath, MAX_PATH_NAME, "Device.UserInterface.X_CISCO_COM_RemoteAccess.HttpEnable");
             if (MBus_GetParamVal(mbus, tmpPath, val, sizeof(val)) != 0)
                 return 0;
@@ -3575,7 +3602,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
                     log_printf(LOG_ERR, "adding dhcp reservation failed\n");
                     return 0;
                 }
-                sprintf(path, "%s.StaticAddress.%d.Yiaddr", pathVal, insNum);
+                snprintf(path,sizeof(path), "%s.StaticAddress.%d.Yiaddr", pathVal, insNum);
 
                 if ((ipAddr = HDK_Get_IPAddress(pStr2, HDK_Element_PN_IPAddress)) == NULL)
                     return 0;;
@@ -3584,7 +3611,7 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 
                 if (MBus_SetParamVal(mbus, path, MBUS_PT_STRING, ipBuf, 0) != 0)
                     return 0;
-                sprintf(path, "%s.StaticAddress.%d.Chaddr", pathVal, insNum);
+                snprintf(path,sizeof(path), "%s.StaticAddress.%d.Chaddr", pathVal, insNum);
                 if ((macAddr = HDK_Get_MACAddress(pStr2, HDK_Element_PN_MacAddress)) == NULL)
                     return 0;;
 
@@ -3592,7 +3619,8 @@ int HDK_Device_SetValue(void* pDeviceCtx, HDK_DeviceValue eValue, HDK_Struct* pS
 
                 if (MBus_SetParamVal(mbus, path, MBUS_PT_STRING, macBuf, 0) != 0)
                     return 0;
-                sprintf(path, "%s.StaticAddress.%d.X_CISCO_COM_DeviceName", pathVal, insNum);
+                /* CID 72812 Calling risky function */
+		snprintf(path,sizeof(path), "%s.StaticAddress.%d.X_CISCO_COM_DeviceName", pathVal, insNum);
                 if ((strVal = HDK_Get_String(pStr2, HDK_Element_PN_DeviceName)) == NULL)
                     return 0;;
 
@@ -3885,7 +3913,8 @@ int HDK_Stop_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		log_printf(LOG_ERR, "Can't get multilan Home Security bridge\n");
 		return -1;
 	}
-	strcat(path, ".Port.");
+	/* CID 54762 Calling risky function */
+	strncat(path, ".Port.",HS_STRLEN);
 	//Get port 4 bridge port number
 	if (MBus_GetParamVal(ccsp_bus, "Device.X_CISCO_COM_MultiLAN.HomeSecurityBridgePorts", path + strlen(path), sizeof(path) - strlen(path)) != 0)
 	{
@@ -3893,7 +3922,7 @@ int HDK_Stop_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		return -1;
 	}
 	
-	strcat(path, ".Enable");
+	strncat(path, ".Enable",HS_STRLEN);
 	if (MBus_GetParamVal(ccsp_bus, path, val, sizeof(val)) != 0)
 	{
 		log_printf(LOG_ERR, "Can't get bridge 2 port enable or not\n");
@@ -3916,7 +3945,7 @@ int HDK_Stop_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		log_printf(LOG_ERR, "Can't get multilan Home bridge\n");
 		return -1;
 	}
-	strcat(path, ".Port.");
+	strncat(path, ".Port.",HS_STRLEN);
 	//Get port 4 bridge port number
 	if (MBus_GetParamVal(ccsp_bus, "Device.X_CISCO_COM_MultiLAN.PrimaryLANBridgeHSPorts", path + strlen(path), sizeof(path) - strlen(path)) != 0)
 	{
@@ -3924,7 +3953,7 @@ int HDK_Stop_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		return -1;
 	}
 	
-	strcat(path, ".Enable");
+	strncat(path, ".Enable",HS_STRLEN);
 
 	if (MBus_GetParamVal(ccsp_bus, path, val, sizeof(val)) != 0)
 	{
@@ -3960,7 +3989,8 @@ int HDK_Start_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		log_printf(LOG_ERR, "Can't get multilan Home bridge\n");
 		return -1;
 	}
-	strcat(path, ".Port.");
+	/* CID 53097 Calling risky function */
+	strncat(path, ".Port.",HS_STRLEN);
 	//Get port 4 bridge port number
 	if (MBus_GetParamVal(ccsp_bus, "Device.X_CISCO_COM_MultiLAN.PrimaryLANBridgeHSPorts", path + strlen(path), sizeof(path) - strlen(path)) != 0)
 	{
@@ -3968,7 +3998,7 @@ int HDK_Start_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		return -1;
 	}
 	
-	strcat(path, ".Enable");
+	strncat(path, ".Enable",HS_STRLEN);
 
 	if (MBus_GetParamVal(ccsp_bus, path, val, sizeof(val)) != 0)
 	{
@@ -3992,7 +4022,7 @@ int HDK_Start_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		return -1;
 	}
 
-	strcat(path, ".Port.");
+	strncat(path, ".Port.",HS_STRLEN);
 
 	//Get port 4 bridge port number
 	if (MBus_GetParamVal(ccsp_bus, "Device.X_CISCO_COM_MultiLAN.HomeSecurityBridgePorts", path + strlen(path), sizeof(path) - strlen(path)) != 0)
@@ -4001,7 +4031,7 @@ int HDK_Start_HomeSecurity_Bridge(MBusObj_t *ccsp_bus)
 		return -1;
 	}
 	
-	strcat(path, ".Enable");
+	strncat(path, ".Enable",HS_STRLEN);
 	if (MBus_GetParamVal(ccsp_bus, path, val, sizeof(val)) != 0)
 	{
 		log_printf(LOG_ERR, "Can't get bridge 2 port enable or not\n");
