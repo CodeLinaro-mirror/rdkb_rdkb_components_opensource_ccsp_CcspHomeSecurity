@@ -50,6 +50,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifndef UNIT_TEST_DOCKER_SUPPORT
+#define STATIC static
+#else
+#define STATIC
+#endif
 
 /*
  * I/O helper functions
@@ -114,7 +119,7 @@ int HDK_Format(void* pDeviceCtx, int fNoWrite, char* pszStr, ...)
  */
 
 #ifdef HDK_LIBXML2
-static void ElementStartHandler(void* pDeviceCtx,
+STATIC void ElementStartHandler(void* pDeviceCtx,
                                 const xmlChar* pszElement,
                                 const xmlChar* pszPrefix,
                                 const xmlChar* pszNamespace,
@@ -176,7 +181,7 @@ static void ElementStartHandler(void* pDeviceCtx,
 }
 
 #ifdef HDK_LIBXML2
-static void ElementEndHandler(void* pDeviceCtx,
+STATIC void ElementEndHandler(void* pDeviceCtx,
                               const xmlChar* pszElement,
                               const xmlChar* pszPrefix,
                               const xmlChar* pszNamespace)
@@ -213,7 +218,7 @@ static void ElementEndHandler(void* pDeviceCtx,
 }
 
 #ifdef HDK_LIBXML2
-static void ElementValueHandler(void* pDeviceCtx,
+STATIC void ElementValueHandler(void* pDeviceCtx,
                                 const xmlChar* pValue,
                                 int cbValue)
 #else
@@ -374,7 +379,7 @@ HDK_ParseError HDK_Parse(void* pDeviceCtx, HDK_Struct* pStruct, unsigned int cbC
  */
 
 /* Send an HNAP response */
-static void SendHNAPResponse(void* pDeviceCtx, HDK_Struct* pStruct, HDK_Struct* pInputStruct, int fErrorOutput)
+STATIC void SendHNAPResponse(void* pDeviceCtx, HDK_Struct* pStruct, HDK_Struct* pInputStruct, int fErrorOutput)
 {
     int iContentLength = 0;
     int fNoWrite;
@@ -420,7 +425,7 @@ static void SendHNAPResponse(void* pDeviceCtx, HDK_Struct* pStruct, HDK_Struct* 
 }
 
 /* Send a SOAP error response */
-static void SendErrorResponse(void* pDeviceCtx, HDK_ParseError parseError)
+STATIC void SendErrorResponse(void* pDeviceCtx, HDK_ParseError parseError)
 {
     char* pszCode;
     char* pszText;

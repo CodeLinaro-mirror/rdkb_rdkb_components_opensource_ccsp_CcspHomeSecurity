@@ -59,10 +59,17 @@
 #ifdef INCLUDE_BREAKPAD
 #include "breakpad_wrapper.h"
 #endif
+
+#ifndef UNIT_TEST_DOCKER_SUPPORT
+    #define STATIC static
+#else
+    #define STATIC
+#endif
+
 /*
  * HTTP_ParseHeaders - Parse the HTTP request headers
  */
-static void HTTP_ParseHeaders(FILE* pfh, char* pszBuf, unsigned int cbBuf, int* pGet, char** ppszLocation,
+STATIC void HTTP_ParseHeaders(FILE* pfh, char* pszBuf, unsigned int cbBuf, int* pGet, char** ppszLocation,
                               unsigned int* pContentLength, char** ppszSoapAction, char** ppszAuth)
 {
     char* pBuf;
@@ -192,7 +199,7 @@ static void HTTP_ParseHeaders(FILE* pfh, char* pszBuf, unsigned int cbBuf, int* 
 /*
  * HTTP_AuthDecode - Decode the HTTP Authorization header
  */
-static int HTTP_AuthDecode(char* pszHTTPAuth, char* pszAuthBuf, unsigned int cbAuthBuf,
+STATIC int HTTP_AuthDecode(char* pszHTTPAuth, char* pszAuthBuf, unsigned int cbAuthBuf,
                            char** ppszUsername, char** ppszPassword)
 {
     int fResult = 0;
@@ -255,7 +262,7 @@ static int HTTP_AuthDecode(char* pszHTTPAuth, char* pszAuthBuf, unsigned int cbA
 /*
  * HTTP_HandleRequest - Handle the HTTP request
  */
-static void HTTP_HandleRequest(FILE* pfhRead, FILE* pfhWrite)
+STATIC void HTTP_HandleRequest(FILE* pfhRead, FILE* pfhWrite)
 {
     void* pCtx;
 
@@ -369,7 +376,11 @@ void alarm_handler(int signal)
 /*
  * hnapsrv main entry point
  */
+#ifdef UNIT_TEST_DOCKER_SUPPORT
+int CcspHomeSecurity_main(int argc, char *argv[])
+#else
 int main(int argc, char *argv[])
+#endif
 {
     int port;
     int fdSock, ret;
@@ -387,7 +398,11 @@ int main(int argc, char *argv[])
     if (argc < 2)
     {
         perror("Error: No port provided\n");
+#ifndef UNIT_TEST_DOCKER_SUPPORT
         exit(1);
+#else
+        return 1;
+#endif
     }
     port = atoi(argv[1]);	
 	syscfg_init();
@@ -396,7 +411,11 @@ int main(int argc, char *argv[])
     if (fdSock < 0)
     {
         perror("Error: Failure opening socket\n");
+#ifndef UNIT_TEST_DOCKER_SUPPORT
         exit(1);
+#else
+        return 1;
+#endif
     }
     
 
@@ -443,12 +462,20 @@ int main(int argc, char *argv[])
 	//binding interface 
 	while (setsockopt(fdSock, SOL_SOCKET, SO_BINDTODEVICE, (void *)&ifr, sizeof(ifr)) < 0) {
 		log_printf(LOG_WARNING, "Failure binding interface");
+#ifndef UNIT_TEST_DOCKER_SUPPORT
 		sleep(1);
+#else
+        break;
+#endif
 	}
     if (bind(fdSock, (struct sockaddr*)&addrServer, sizeof(addrServer)) < 0)
     {
         perror("Error: Failure binding socket");
+#ifndef UNIT_TEST_DOCKER_SUPPORT
         exit(1);
+#else
+        return 1;
+#endif
     }
 	mbus_init();
 
@@ -467,7 +494,9 @@ int main(int argc, char *argv[])
 	signal( SIGALRM, alarm_handler);
 
     /* Loop forever... */
+#ifndef UNIT_TEST_DOCKER_SUPPORT
     while (1)
+#endif
     {
         int fdRequest;
         socklen_t cbRequest;
